@@ -54,17 +54,18 @@ function waitForElement(window, selector) {
   });
 }
 
-function checkGeneratedCitations(document, source, otherSource) {
+function checkGeneratedCitations(document, source, otherSource, expectedQuotes) {
   const citations = [...document.querySelectorAll('.generated-material [data-action="open-study-source"]')];
   assert.equal(citations.length, 2, 'The explanation and graded rationale must each cite the selected passage');
   const sourceDetails = document.getElementById(`source-${source.id}`);
   const otherDetails = document.getElementById(`source-${otherSource.id}`);
-  for (const citation of citations) {
+  for (const [index, citation] of citations.entries()) {
     assert.equal(citation.dataset.sourceId, source.id);
     sourceDetails.open = false;
     citation.click();
     assert.equal(sourceDetails.open, true);
     assert.equal(sourceDetails.querySelector('pre').textContent, source.text);
+    assert.equal(sourceDetails.querySelector('mark')?.textContent, expectedQuotes[index]);
     assert.equal(otherDetails.open, false);
     assert.equal(document.activeElement, sourceDetails.querySelector('summary'));
   }
@@ -80,7 +81,7 @@ test('study generation uses the selected source and preserves its graded answer 
   });
   const inputs = [
     new File(['A prime number has exactly two positive divisors.'], 'primes.txt', { type: 'text/plain' }),
-    new File(['A conjunction is true only when both statements are true.'], 'logic.txt', { type: 'text/plain' }),
+    new File(['A conjunction combines two statements. A conjunction is true only when both statements are true.'], 'logic.txt', { type: 'text/plain' }),
   ];
   const window = await openWorkspace(t, '#/workspace', 'upload');
   const document = window.document;
@@ -98,15 +99,21 @@ test('study generation uses the selected source and preserves its graded answer 
   const readState = () => JSON.parse(window.localStorage.getItem(storageKey));
   const plan = readState().entries[0];
   const [otherSource, source] = plan.sources;
+  const boundary = source.text.indexOf(' A conjunction is true');
+  const explanationSpan = { start: 0, end: boundary };
+  const questionSpan = { start: boundary + 1, end: source.text.length };
+  const expectedQuotes = [source.text.slice(0, boundary), source.text.slice(boundary + 1)];
   const result = {
     sourceId: source.id,
     model: 'gpt-oss:20b',
     explanation: 'For a conjunction P and Q, both statements must be true.',
+    span: explanationSpan,
     question: {
       prompt: 'When is a conjunction true?',
       choices: ['Only when P is true', 'When P and Q are both true', 'When neither statement is true', 'Whenever Q is false'],
       correctIndex: 1,
       rationale: 'The excerpt requires both statements to be true.',
+      span: questionSpan,
     },
   };
   const calls = [];
@@ -129,10 +136,10 @@ test('study generation uses the selected source and preserves its graded answer 
   assert.equal(quiz.querySelectorAll('input[name="choice"]').length, 4);
   assert.ok(!document.querySelector('.generated-material').textContent.includes(result.question.rationale));
 
-  quiz.querySelector('input[name="choice"][value="1"]').checked = true;
+  quiz.querySelector('input[name="choice"][value="0"]').checked = true;
   quiz.querySelector('button[type="submit"]').click();
   await waitForElement(window, '.generated-question-feedback');
-  assert.match(document.querySelector('.generated-question-feedback').textContent, /Correct/);
+  assert.match(document.querySelector('.generated-question-feedback').textContent, /Incorrect/);
   assert.ok(document.querySelector('.generated-question-feedback').textContent.includes(result.question.rationale));
   const state = readState();
   const saved = state.entries[0].generatedStudy;
@@ -140,24 +147,24 @@ test('study generation uses the selected source and preserves its graded answer 
   assert.equal(saved.model, result.model);
   assert.equal(saved.explanation, result.explanation);
   assert.deepEqual(saved.question, result.question);
-  assert.equal(saved.answer.choiceIndex, 1);
-  assert.equal(saved.answer.correct, true);
+  assert.equal(saved.answer.choiceIndex, 0);
+  assert.equal(saved.answer.correct, false);
   assert.equal(state.attempts.length, 1);
-  assert.equal(state.attempts[0].correct, true);
+  assert.equal(state.attempts[0].correct, false);
   const gradedQuiz = document.querySelector('form[data-study-form="generated-quiz"]');
   gradedQuiz.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   assert.equal(readState().attempts.length, 1, 'A checked question must not produce a duplicate attempt');
-  checkGeneratedCitations(document, source, otherSource);
+  checkGeneratedCitations(document, source, otherSource, expectedQuotes);
 
   const remounted = await openWorkspace(t, window.location.hash, 'reload', window.localStorage.getItem(storageKey));
   assert.ok(remounted.document.querySelector('.generated-material').textContent.includes(result.explanation));
-  assert.match(remounted.document.querySelector('.generated-question-feedback').textContent, /Correct/);
-  checkGeneratedCitations(remounted.document, source, otherSource);
+  assert.match(remounted.document.querySelector('.generated-question-feedback').textContent, /Incorrect/);
+  checkGeneratedCitations(remounted.document, source, otherSource, expectedQuotes);
   assert.equal(JSON.parse(remounted.localStorage.getItem(storageKey)).attempts.length, 1);
   assert.equal(calls.length, 1, 'Restoring a saved plan must not generate a fresh question');
 
   const progressNavigated = once(remounted, 'hashchange');
   remounted.location.hash = '#/progress';
   await progressNavigated;
-  assert.match(remounted.document.querySelector('.study-generated-progress').textContent, /1 of 1 generated questions correct/);
+  assert.match(remounted.document.querySelector('.study-generated-progress').textContent, /0 of 1 generated questions correct/);
 });

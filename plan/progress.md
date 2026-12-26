@@ -168,3 +168,9 @@ No CI exists, so there is no CI run to confirm. Push was deliberately not perfor
 | `gh run watch 46153307737 --exit-status --interval 10` | **success** — checkout, Node 24.18 setup, `npm ci`, `npm test`, `npm run check`, lint and build all green in 27 s. Only annotation: the standard Node 20 action-runner deprecation notice |
 
 **What remains open.** Owner/human gates only: live Supabase with RLS and real restore (M1-2), phone/touch walkthrough (M2-1), employer pilot (M2-2), staging/launch/domain/pricing (M2-3), licence decision and educational checking of model answers. Hosted AI and live Supabase stay explicitly unavailable and untested; no private material or credentials were published.
+
+## 2026-11-30 — Discrete Mathematics citation review preflight (M2-1)
+
+- Single-question feedback now uses the question's exact source span and falls back to the explanation span for older records. The regression test answers incorrectly and verifies the distinct explanation and rationale highlights before and after remounting.
+- `npm.cmd test` passed 75/75. Syntax, lint and build passed. A 375 px Chromium browser with touch emulation uploaded a synthetic logic excerpt, tapped an incorrect answer, opened the exact question citation, and restored both feedback and citation after reload. No page errors or horizontal overflow were observed. Generation used a synthetic response in this browser run.
+- Public `/api/config` returned HTTP 200 with `accounts: false` and generation `unavailable` on 30 November. A physical-phone learner walkthrough and independent educational review remain open.

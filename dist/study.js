@@ -175,7 +175,7 @@ function generatedMaterial(entry) {
         ${answer ? `<div class="generated-question-feedback study-feedback ${answer.correct ? 'study-feedback-correct' : 'study-feedback-review'}" tabindex="-1">
           <strong>${answer.correct ? 'Correct' : 'Incorrect'}</strong>
           <p>${escapeHtml(question.rationale)}</p>
-          ${citation}
+          ${sourceCitation(source, question.span ?? result.span)}
         </div>` : '<div class="study-form-footer"><button class="button button-primary" type="submit">Check answer</button></div>'}
       </form>
     </section>`;
